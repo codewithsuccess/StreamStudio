@@ -1,0 +1,64 @@
+name: StreamStudio - M3U8 to Facebook Live
+
+on:
+  workflow_dispatch:
+    inputs:
+      resolution:
+        description: Output resolution
+        required: true
+        type: choice
+        options:
+          - 1080p
+          - 720p
+        default: 1080p
+
+permissions:
+  contents: read
+
+concurrency:
+  group: streamstudio-live
+  cancel-in-progress: true
+
+jobs:
+  stream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      M3U8_URL: ${{ secrets.M3U8_URL }}
+      FB_RTMP_URL: ${{ secrets.FB_RTMP_URL }}
+      FB_STREAM_KEY: ${{ secrets.FB_STREAM_KEY }}
+      OUTPUT_RESOLUTION: ${{ inputs.resolution }}
+      OVERLAY_FPS: "15"
+      VIDEO_BITRATE: ${{ inputs.resolution == '720p' && '2500k' || '4000k' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg and system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Node dependencies
+        run: npm install --omit=dev
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Validate configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -n "$M3U8_URL" ]] || { echo "Missing M3U8_URL secret"; exit 1; }
+          [[ -n "$FB_RTMP_URL" ]] || { echo "Missing FB_RTMP_URL secret"; exit 1; }
+          [[ -n "$FB_STREAM_KEY" ]] || { echo "Missing FB_STREAM_KEY secret"; exit 1; }
+          [[ "$M3U8_URL" == http://* || "$M3U8_URL" == https://* ]] || { echo "M3U8_URL must start with http:// or https://"; exit 1; }
+
+      - name: Start broadcast
+        run: node scripts/stream.js

@@ -1,0 +1,8 @@
+{
+  "name": "streamstudio-github-actions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "M3U8 to Facebook Live with transparent animated CSS overlays",
+  "scripts": { "start": "node scripts/stream.js" },
+  "dependencies": { "playwright": "1.57.0" }
+}
